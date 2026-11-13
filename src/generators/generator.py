@@ -403,13 +403,21 @@ class Generator:
             else:
                 # Type parameters of parameterized functions can be neither
                 # covariant nor contravariant.
+                # Inline functions have their own probability, which is exact:
+                # `count=1` skips the coin flip of `gen_type_params`.
+                if is_inline:
+                    parameterized = ut.random.bool(
+                        prob=cfg.prob.parameterized_inline_functions)
+                else:
+                    parameterized = ut.random.bool(
+                        prob=cfg.prob.parameterized_functions)
                 type_params = self.gen_type_params(
+                    count=1 if is_inline else None,
                     with_variance=False,
                     blacklist=self._get_type_variable_names(),
                     for_function=True,
                     for_inline_function=is_inline
-                ) if ut.random.bool(prob=cfg.prob.parameterized_functions) \
-                    else []
+                ) if parameterized else []
 
         else:
             # Nested functions cannot be parameterized (
@@ -1580,7 +1588,9 @@ class Generator:
         """
         initial_depth = self.depth
         self.depth += 1
-        exclude_function_types = self.language == 'java'
+        # Kotlin: operands have no expected type, so a reference to a generic
+        # function (`x::f`) cannot infer its type arguments.
+        exclude_function_types = self.language in ('java', 'kotlin')
         etype = self.select_type(exclude_function_types=exclude_function_types)
         op = ut.random.choice(ast.EqualityExpr.VALID_OPERATORS[self.language])
         e1 = self.generate_expr(etype, only_leaves, subtype=False)
@@ -1943,6 +1953,16 @@ class Generator:
 
     # gen_func_call Where
 
+    @staticmethod
+    def _reified_args_are_valid(info: gu.AttrAccessInfo) -> bool:
+        """Whether a matched callee passes reifiable type arguments to its
+        reified type parameters."""
+        if not isinstance(info.attr_decl, ast.FunctionDeclaration):
+            return True
+        return tu.reified_args_are_valid(
+            info.attr_decl.type_parameters,
+            {**(info.receiver_inst or {}), **(info.attr_inst or {})})
+
     def _gen_func_call(self,
                        etype: tp.Type,
                        only_leaves: bool = False,
@@ -1961,12 +1981,30 @@ class Generator:
             log(self.logger, msg.format(etype))
             type_fun = self._get_matching_class(etype, subtype=subtype,
                                                 attr_name='functions')
+            if type_fun is not None and not self._reified_args_are_valid(type_fun):
+                type_fun = None
             if type_fun is None:
                 msg = "No compatible classes for type {}"
                 log(self.logger, msg.format(etype))
                 # Here, we generate a function or a class containing a function
-                # whose return type is 'etype'.
-                type_fun = self._gen_matching_func(etype, not_void=True)
+                # whose return type is 'etype'.  Its type arguments may still be
+                # forced to a non-reifiable type (e.g. by the bound of a reified
+                # type parameter), so retry a few times.
+                for _ in range(3):
+                    type_fun = self._gen_matching_func(etype, not_void=True)
+                    if self._reified_args_are_valid(type_fun):
+                        break
+                else:
+                    # E.g. a reified type parameter bounded by a non-reified
+                    # type parameter in scope: no type argument is reifiable.
+                    # A callee without reified type parameters always fits.
+                    reified_prob = cfg.prob.reified_type_parameters
+                    cfg.prob.reified_type_parameters = 0
+                    try:
+                        type_fun = self._gen_matching_func(etype,
+                                                           not_void=True)
+                    finally:
+                        cfg.prob.reified_type_parameters = reified_prob
             receiver = self._gen_fresh_receiver(type_fun, only_leaves)
             funcs.append(gu.AttrReceiverInfo(receiver, type_fun.receiver_inst,
                                              type_fun.attr_decl, type_fun.attr_inst))
@@ -2590,12 +2628,12 @@ class Generator:
         type_params = []
         type_param_names = blacklist or []
         variances = [tp.Invariant, tp.Covariant, tp.Contravariant]
-        limit = (
-            # In case etype is Function3<T1, T2, T3, F_N>
-            4
-            if count == 4 and cfg.limits.max_type_params < 4
-            else cfg.limits.max_type_params
-        )
+        # A requested count may exceed the configured limit, e.g. when etype
+        # is Function3<T1, T2, T3, F_N> and every type variable needs its own
+        # type parameter.
+        limit = max(count or 0, cfg.limits.max_type_params)
+        if limit < 1:
+            return []
         for _ in range(ut.random.integer(count or 1, limit)):
             name = ut.random.caps(blacklist=type_param_names)
             type_param_names.append(name)
@@ -2871,8 +2909,11 @@ class Generator:
         Returns:
             ast.Block or ast.Expr
         """
+        # The last expression of a Unit body is a statement without an
+        # expected type: a reference to a generic function (`x::f`) there
+        # cannot infer its type arguments, so avoid function types.
         expr_type = (
-            self.select_type(ret_types=False)
+            self.select_type(ret_types=False, exclude_function_types=True)
             if ret_type == self.bt_factory.get_void_type()
             else ret_type
         )
@@ -3069,6 +3110,9 @@ class Generator:
                             attr.type_parameters, self.get_types(),
                             type_var_map=type_var_bounds, only_regular=True
                         )
+                        if not tu.reified_args_are_valid(attr.type_parameters,
+                                                         fun_type_var_map):
+                            continue
                     else:
                         fun_type_var_map = {}
                     type_map_var.update(fun_type_var_map)
@@ -3182,6 +3226,9 @@ class Generator:
                     func.type_parameters, self.get_types(),
                     type_var_map=func_type_var_map, only_regular=True
                 )
+                if not tu.reified_args_are_valid(func.type_parameters,
+                                                 func_type_var_map):
+                    continue
                 type_var_map.update(func_type_var_map)
 
             if not self._is_sigtype_compatible(func, etype, type_var_map,
@@ -3336,8 +3383,14 @@ class Generator:
         """
         msg = "Searching for class that contains {} of type {}"
         log(self.logger, msg.format(attr_name, etype))
-        class_decls = self._get_matching_class_decls(
-            etype, subtype=subtype, attr_name=attr_name, signature=signature)
+        class_decls = [
+            (cls, type_var_map, attr)
+            for cls, type_var_map, attr in self._get_matching_class_decls(
+                etype, subtype=subtype, attr_name=attr_name,
+                signature=signature)
+            if not isinstance(attr, ast.FunctionDeclaration) or
+            tu.reified_args_are_valid(attr.type_parameters, type_var_map or {})
+        ]
         if not class_decls:
             return None
         cls, type_var_map, attr = ut.random.choice(class_decls)

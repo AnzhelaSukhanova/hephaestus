@@ -538,6 +538,33 @@ def update_type_var_bound_rec(t_param: tp.TypeParameter,
     update_type_var_bound_rec(bound, t, t_args, indexes, type_var_map)
 
 
+def _reifiable_fallback(t_param: tp.TypeParameter,
+                        type_var_map: TypeVarMap) -> List[tp.Type]:
+    """A reifiable type argument for `t_param` when no candidate is.
+
+    The bound itself (or `Any` without one) satisfies the bound, and is a
+    supertype of whatever a type parameter bounded by `t_param` was given.
+    The available types never contain `Any` (see `_get_available_types`),
+    so it is created here; reified type parameters exist only in Kotlin.
+    """
+    # pylint: disable=import-outside-toplevel
+    from src.ir.kotlin_types import KotlinBuiltinFactory
+    bound = t_param.bound
+    if bound is None:
+        return [KotlinBuiltinFactory().get_any_type()]
+    if bound.is_type_var():
+        # Bounded by a type parameter of the same declaration: it is in
+        # `needs_reifiable` too, so its (earlier) assignment is reifiable.
+        # Bounded by an outer non-reified type parameter: only that type
+        # parameter or `Nothing` satisfy the bound, neither is reifiable.
+        t = type_var_map.get(bound)
+        if t is not None and t.is_wildcard():
+            t = t.bound
+        return [t] if t is not None and is_reifiable(t) else []
+    bound = tp.substitute_type(bound, type_var_map)
+    return [bound] if is_reifiable(bound) else []
+
+
 def _compute_type_variable_assignments(
         type_parameters: List[tp.TypeParameter],
         types: List[tp.Type],
@@ -548,9 +575,27 @@ def _compute_type_variable_assignments(
     type_var_map = dict(type_var_map or {})
     indexes = {}
     t_param_len = len(type_parameters)
+    # Type arguments flow along bounds both ways: a reified type parameter
+    # bounded by another one gets that one's type argument, and the argument
+    # of a type parameter bounded by it is propagated up to it
+    # (`update_type_var_bound_rec`).  So everything linked to a reified type
+    # parameter through bounds needs a reifiable type argument.
+    needs_reifiable = {t_param for t_param in type_parameters
+                       if t_param.reified}
+    changed = bool(needs_reifiable)
+    while changed:
+        changed = False
+        for t_param in type_parameters:
+            if t_param in needs_reifiable:
+                continue
+            if t_param.bound in needs_reifiable or any(
+                    other.bound == t_param for other in needs_reifiable):
+                needs_reifiable.add(t_param)
+                changed = True
     for i, t_param in enumerate(type_parameters):
         indexes[t_param] = i
         t = type_var_map.get(t_param)
+        forced = bool(t)
         if t:
             a_types = [t]
             if t_param.bound and t_param.bound.is_type_var():
@@ -647,20 +692,33 @@ def _compute_type_variable_assignments(
                         a_types = [t_bound]
                 else:
                     a_types = types
-        c = utils.random.choice(a_types)
-        if isinstance(c, ast.ClassDeclaration):
-            cls_type = c.get_type()
-        else:
-            cls_type = c
-        if cls_type.is_type_constructor():
-            # We just selected a parameterized class, so we need to instantiate
-            # this too. Remove this class from available types to avoid
-            # depthy instantiations.
-            types = [t for t in types if t != c]
-            cls_type, _ = instantiate_type_constructor(
-                cls_type, types, True, type_var_map,
-                None if variance_choices is None else {},
-            )
+        if t_param in needs_reifiable:
+            # A forced assignment is checked by the caller with
+            # `reified_args_are_valid`; everything else can be steered here.
+            a_types = [
+                t for t in a_types
+                if isinstance(t, ast.ClassDeclaration) or is_reifiable(t)
+            ] or ([] if forced else _reifiable_fallback(
+                t_param, type_var_map)) or a_types
+        # A type constructor is instantiated only after it is chosen, so an
+        # `Array` can still turn into `Array<T>`: retry a few times.
+        for _ in range(5 if t_param in needs_reifiable else 1):
+            c = utils.random.choice(a_types)
+            if isinstance(c, ast.ClassDeclaration):
+                cls_type = c.get_type()
+            else:
+                cls_type = c
+            if cls_type.is_type_constructor():
+                # We just selected a parameterized class, so we need to
+                # instantiate this too. Remove this class from available
+                # types to avoid depthy instantiations.
+                types = [t for t in types if t != c]
+                cls_type, _ = instantiate_type_constructor(
+                    cls_type, types, True, type_var_map,
+                    None if variance_choices is None else {},
+                )
+            if t_param not in needs_reifiable or is_reifiable(cls_type):
+                break
         variance = _get_type_arg_variance(
             t_param, variance_choices, type_parameters[i + 1: t_param_len])
         t_arg = cls_type
@@ -759,6 +817,40 @@ def choose_type(types: List[tp.Type], only_regular=True):
         cls_type, _ = instantiate_type_constructor(
             cls_type, types, only_regular)
     return cls_type
+
+
+def is_reifiable(t: tp.Type) -> bool:
+    """Whether `t` may be passed as the type argument of a reified type
+    parameter.
+
+    Kotlin rejects a type variable that is not reified itself, an array of
+    such a type variable (`Array<T>`, `Array<Array<T>>`), and `Nothing`.
+    Other generic types are fine: `List<T>` and `(T) -> Int` compile.
+    """
+    if t.is_wildcard():
+        t = t.bound
+    if t is None or t.name == 'Nothing':
+        return False
+    if t.is_type_var():
+        return t.reified
+    if isinstance(t, tp.ParameterizedType) and t.name == 'Array':
+        element = t.type_args[0]
+        if element.is_wildcard():
+            element = element.bound
+        if element is not None and (element.is_type_var() or
+                                    element.name == 'Array'):
+            return is_reifiable(element)
+    return True
+
+
+def reified_args_are_valid(type_parameters: List[tp.TypeParameter],
+                           type_var_map: TypeVarMap) -> bool:
+    """Whether every reified type parameter gets a reifiable type argument."""
+    return all(
+        is_reifiable(type_var_map[t_param])
+        for t_param in type_parameters
+        if t_param.reified and t_param in type_var_map
+    )
 
 
 def get_parameterized_type_instantiation(etype):

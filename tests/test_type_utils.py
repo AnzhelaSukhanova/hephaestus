@@ -2,6 +2,7 @@ from copy import deepcopy
 
 from src.ir import types as tp, kotlin_types as kt
 from src.ir import ast, type_utils as tutils, context as ctx
+from src import utils
 
 
 KT_FACTORY = kt.KotlinBuiltinFactory()
@@ -1373,3 +1374,97 @@ def test_update_type_var_bound_rec():
                                      targs, indexes, type_var_map)
     assert type_var_map == {type_param1: kt.Number, type_param2: kt.Number}
     assert targs == [kt.Number, kt.Number]
+
+
+def test_is_reifiable_follows_kotlin_rules():
+    # Mirrors what kotlinc accepts as the argument of a reified type
+    # parameter: a plain type variable, an array of one and Nothing are
+    # rejected, other generic types are not.
+    plain = tp.TypeParameter("P")
+    reified = tp.TypeParameter("R", reified=True)
+    array = kt.ArrayType()
+    list_con = tp.TypeConstructor("List", [tp.TypeParameter("T")])
+
+    assert not tutils.is_reifiable(plain)
+    assert not tutils.is_reifiable(array.new([plain]))
+    assert not tutils.is_reifiable(array.new([array.new([plain])]))
+    assert not tutils.is_reifiable(kt.Nothing)
+
+    assert tutils.is_reifiable(reified)
+    assert tutils.is_reifiable(array.new([reified]))
+    assert tutils.is_reifiable(list_con.new([plain]))
+    assert tutils.is_reifiable(array.new([list_con.new([plain])]))
+    assert tutils.is_reifiable(kt.Integer)
+
+
+def test_reified_args_are_valid_checks_only_reified_parameters():
+    reified = tp.TypeParameter("T", reified=True)
+    regular = tp.TypeParameter("U")
+    plain = tp.TypeParameter("P")
+
+    assert tutils.reified_args_are_valid([reified, regular],
+                                         {reified: kt.Integer, regular: plain})
+    assert not tutils.reified_args_are_valid([reified], {reified: plain})
+
+
+def test_reified_type_parameter_is_never_assigned_a_plain_type_variable():
+    reified = tp.TypeParameter("T", reified=True)
+    plain = tp.TypeParameter("P")
+    for _ in range(50):
+        type_var_map = tutils.instantiate_parameterized_function(
+            [reified], [plain, kt.Integer])
+        assert type_var_map[reified] == kt.Integer
+
+
+def test_reified_type_parameter_falls_back_to_any_with_only_type_variables():
+    # `get_types()` may return only the type parameters in scope; none of
+    # them is reifiable, and `Any` is never among the available types.
+    reified = tp.TypeParameter("T", reified=True)
+    plain = tp.TypeParameter("P")
+    for seed in range(50):
+        utils.random.r.seed(seed)
+        type_var_map = tutils.instantiate_parameterized_function(
+            [reified], [plain])
+        assert type_var_map[reified] == kt.Any
+
+
+def test_reified_type_parameter_bounded_by_sibling_gets_its_argument():
+    # `fun <T, reified S: T>` with only a plain type variable available:
+    # T falls back to `Any`, and S gets the same reifiable argument.
+    above = tp.TypeParameter("T")
+    reified_below = tp.TypeParameter("S", bound=above, reified=True)
+    plain = tp.TypeParameter("P")
+    for seed in range(50):
+        utils.random.r.seed(seed)
+        type_var_map = tutils.instantiate_parameterized_function(
+            [above, reified_below], [plain])
+        assert tutils.is_reifiable(type_var_map[reified_below])
+
+
+def test_bound_linked_type_parameters_of_reified_one_get_reifiable_types():
+    # `fun <reified R, U: R>`: the argument of U is propagated up to R, and
+    # `fun <T, reified S: T>`: S gets the argument of T.
+    plain = tp.TypeParameter("P")
+    reified = tp.TypeParameter("R", reified=True)
+    below = tp.TypeParameter("U", bound=reified)
+    above = tp.TypeParameter("T")
+    reified_below = tp.TypeParameter("S", bound=above, reified=True)
+    for _ in range(50):
+        type_var_map = tutils.instantiate_parameterized_function(
+            [reified, below], [plain, kt.Integer])
+        assert tutils.is_reifiable(type_var_map[reified])
+        type_var_map = tutils.instantiate_parameterized_function(
+            [above, reified_below], [plain, kt.Integer])
+        assert tutils.is_reifiable(type_var_map[reified_below])
+
+
+def test_substitution_keeps_bounded_reified_type_parameter_reified():
+    # `fun <reified W: Box<Int>, reified D: Box<W>>`: substituting `Box<W>`
+    # with a map that lacks W copies W to substitute its bound.  The copy
+    # must stay reified, otherwise it no longer equals W and a later
+    # substitution leaves W in the emitted type arguments.
+    box = tp.TypeConstructor("Box", [tp.TypeParameter("T")])
+    w = tp.TypeParameter("W", bound=box.new([kt.Integer]), reified=True)
+    copied = tp.substitute_type(box.new([w]), {})
+    assert copied.type_args[0] == w
+    assert tp.substitute_type(copied, {w: kt.String}) == box.new([kt.String])

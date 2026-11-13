@@ -329,6 +329,7 @@ def test_class_generation_passes_its_actual_finality_to_method_generation(
     monkeypatch.setattr(cfg.prob.class_declaration_modality, 'declaration_final',
                         1.0 if class_final else 0.0)
     monkeypatch.setattr(cfg.prob, 'parameterized_functions', 0.0)
+    monkeypatch.setattr(cfg.prob, 'parameterized_inline_functions', 0.0)
     monkeypatch.setattr(cfg.limits, 'max_type_params', 0)
     monkeypatch.setattr(cfg.limits, 'max_var_decls', 0)
     monkeypatch.setattr(cfg.limits.cls, 'max_fields', 0)

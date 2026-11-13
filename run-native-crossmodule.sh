@@ -9,9 +9,9 @@ if [[ ${1:-} == --help || ${1:-} == -h ]]; then
 Usage: ./run-native-crossmodule.sh [--print-command] [Hephaestus options...]
 
 Runs Kotlin/Native cross-module generation on this Mac without JaCoCo coverage.
-Defaults: 1,000,000 iterations, 8 workers, disabled reified type parameters,
-preserved programs and timing metrics. Uses config_1.53x.json, with the driver's
-cross-module defaults (import probability 0.5, maximum chain depth 3).
+Defaults: 1,000,000 iterations, 8 workers, preserved programs and timing
+metrics. Uses config_1.53x.json, with the driver's cross-module defaults
+(import probability 0.5, maximum chain depth 3).
 IR dumping is deliberately off because of the existing cross-module dump issue.
 
 Environment overrides:
@@ -50,7 +50,7 @@ COMMAND=(
     --language kotlin -P --backend native
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
     --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x.json}"
-    --disable-reified-type-parameters --keep-successful --time-metrics
+    --keep-successful --time-metrics
     --name "$NAME"
     "$@"
 )

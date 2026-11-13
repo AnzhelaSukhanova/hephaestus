@@ -13,8 +13,8 @@ compiles the same Kotlin source as a KLIB of that backend twice, with the IR
 inliner disabled (-Xklib-ir-inliner=disabled) and with cross-module inlining
 (-Xklib-ir-inliner=full), and compares acceptance and error diagnostics as is.
 This does not execute generated programs.
-Defaults: 1,000,000 iterations, 8 workers, batch size 1, disabled reified type
-parameters, preserved programs and timing metrics. Uses config_1.53x.json with
+Defaults: 1,000,000 iterations, 8 workers, batch size 1, preserved programs
+and timing metrics. Uses config_1.53x.json with
 the driver's cross-module defaults (import probability 0.5, chain depth 3).
 IR dumping and JaCoCo coverage are off.
 
@@ -145,7 +145,7 @@ COMMAND=(
     --language kotlin -P --oracle inlining-comparison --backend "$BACKEND"
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
     --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x.json}"
-    --disable-reified-type-parameters --keep-successful --time-metrics
+    --keep-successful --time-metrics
     --name "$NAME"
     "$@"
 )

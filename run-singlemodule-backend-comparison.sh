@@ -11,10 +11,10 @@ Usage: ./run-singlemodule-backend-comparison.sh [--print-command] [Hephaestus op
 Compiles the same single-module Kotlin source as JS, Native and Wasm KLIBs and
 as a linked JVM JAR, and compares acceptance and error diagnostics as is. This
 does not execute generated programs.
-Defaults: 1,000,000 iterations, 8 workers, batch size 1, disabled
-reified type parameters, preserved programs and timing metrics. Uses
-config_1.53x_singlemodule.json, which matches config_1.53x.json except
-crossmodule_probability is zero. IR dumping and JaCoCo coverage are off.
+Defaults: 1,000,000 iterations, 8 workers, batch size 1, preserved programs
+and timing metrics. Uses config_1.53x_singlemodule.json, which matches
+config_1.53x.json except crossmodule_probability is zero. IR dumping and
+JaCoCo coverage are off.
 
 Environment overrides:
   ITERATIONS=1000000  WORKERS=8  NAME=<unique timestamp-based name>
@@ -64,7 +64,7 @@ COMMAND=(
     --language kotlin -P --oracle backend-comparison
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
     --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x_singlemodule.json}"
-    --disable-reified-type-parameters --keep-successful --time-metrics
+    --keep-successful --time-metrics
     --name "$NAME"
     "$@"
 )
