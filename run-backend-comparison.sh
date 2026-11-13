@@ -11,8 +11,8 @@ Usage: ./run-backend-comparison.sh [--print-command] [Hephaestus options...]
 Compiles the same Kotlin source as JS, Native and Wasm KLIBs and as a linked
 JVM JAR, and compares acceptance and error diagnostics as is. This does not
 execute generated programs.
-Defaults: 1,000,000 iterations, 8 workers, batch size 1, disabled reified type
-parameters, preserved programs and timing metrics. Uses config_1.53x.json with
+Defaults: 1,000,000 iterations, 8 workers, batch size 1, preserved programs
+and timing metrics. Uses config_1.53x.json with
 the driver's cross-module defaults (import probability 0.5, chain depth 3).
 IR dumping and JaCoCo coverage are off.
 
@@ -26,7 +26,7 @@ The driver selects ~/kotlin/kotlin-native/dist/bin/kotlinc-native,
 ~/kotlin/dist/kotlinc/bin/kotlinc-js, ~/kotlin/dist/kotlinc/bin/kotlinc-wasm
 and ~/kotlin/dist/kotlinc/bin/kotlinc-jvm.
 Native requires ~/kotlin/kotlin-native/dist/klib/common/stdlib; JS and Wasm
-require kotlin-stdlib-{js,wasm-js}-2.4.255-SNAPSHOT.klib under
+require kotlin-stdlib-{js,wasm-js}-2.5.255-SNAPSHOT.klib under
 ~/kotlin/libraries/stdlib/build/libs/; JVM requires
 ~/kotlin/dist/kotlinc/lib/kotlin-stdlib.jar.
 The driver checks all four installations, matching compiler versions and
@@ -62,7 +62,7 @@ COMMAND=(
     --language kotlin -P --oracle backend-comparison
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
     --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x.json}"
-    --disable-reified-type-parameters --keep-successful --time-metrics
+    --keep-successful --time-metrics
     --name "$NAME"
     "$@"
 )

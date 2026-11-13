@@ -293,6 +293,7 @@ def configure_generator(options: argparse.Namespace) -> None:
         cfg.prob.bounded_type_parameters = 0
     if options.disable_parameterized_functions:
         cfg.prob.parameterized_functions = 0
+        cfg.prob.parameterized_inline_functions = 0
     if options.disable_reified_type_parameters:
         cfg.prob.reified_type_parameters = 0
 

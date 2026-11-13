@@ -120,6 +120,7 @@ def configuration_flags() -> None:
     assert cfg.dis.use_site_contravariance is True
     assert cfg.prob.bounded_type_parameters == 0
     assert cfg.prob.parameterized_functions == 0
+    assert cfg.prob.parameterized_inline_functions == 0
     assert cfg.prob.reified_type_parameters == 0
     assert args.keep_successful and not args.keep_all
     assert args.time_metrics and args.disable_metrics and args.dump_ir

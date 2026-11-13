@@ -405,7 +405,8 @@ def _get_type_substitution(
         # Perform type substitution on the bound of the current type variable.
         if etype.is_type_var() and etype.bound is not None:
             new_bound = _get_type_substitution(etype.bound, type_map, cond)
-            return TypeParameter(etype.name, etype.variance, new_bound)
+            return TypeParameter(etype.name, etype.variance, new_bound,
+                                 reified=etype.reified)
         # The type parameter does not correspond to an abstract type
         # so, there is nothing to substitute.
         return etype
@@ -464,7 +465,8 @@ def perform_type_substitution(
             continue
 
         new_bound = t_param.bound
-        t_param = TypeParameter(t_param.name, t_param.variance, new_bound)
+        t_param = TypeParameter(t_param.name, t_param.variance, new_bound,
+                                reified=t_param.reified)
         type_params.append(t_param)
 
     etype = deepcopy(etype)

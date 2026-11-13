@@ -60,12 +60,13 @@
     },
     "override_also_adding_setter": 0.5,
     "parameterized_functions": 0.3,
+    "parameterized_inline_functions": 0.5,
     "property_visibility": {
       "not_specified": 0.3,
       "private": 0.5,
       "public": 0.2
     },
-    "reified_type_parameters": 0.7,
+    "reified_type_parameters": 0.5,
     "receiver_ascribe_prob_interface_abstract": 0.8,
     "receiver_ascribe_prob_open_regular": 0.5,
     "sam_coercion": 1.0,

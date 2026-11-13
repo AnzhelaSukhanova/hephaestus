@@ -9,9 +9,9 @@ if [[ ${1:-} == --help || ${1:-} == -h ]]; then
 Usage: ./run-native-singlemodule.sh [--print-command] [Hephaestus options...]
 
 Runs Kotlin/Native single-module generation without JaCoCo coverage.
-Defaults: 1,000,000 iterations, 8 workers, disabled reified type parameters,
-preserved programs and timing metrics. Uses config_1.53x_singlemodule.json,
-which matches config_1.53x.json except crossmodule_probability is zero.
+Defaults: 1,000,000 iterations, 8 workers, preserved programs and timing
+metrics. Uses config_1.53x_singlemodule.json, which matches config_1.53x.json
+except crossmodule_probability is zero.
 Batch size stays at 1 to match the cross-module timing workflow.
 IR dumping is off, matching run-native-crossmodule.sh.
 
@@ -53,7 +53,7 @@ COMMAND=(
     --language kotlin -P --backend native
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
     --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x_singlemodule.json}"
-    --disable-reified-type-parameters --keep-successful --time-metrics
+    --keep-successful --time-metrics
     --name "$NAME"
     "$@"
 )
