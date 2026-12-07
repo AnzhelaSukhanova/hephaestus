@@ -92,6 +92,11 @@ def render(baseline: Mapping[str, Any], records: Sequence[Mapping[str, Any]],
     add(f'Source: `{context["base_url"]}` (HTTP GET only; every request is in '
         '`baseline/fetch-log.jsonl`). Machine-readable copy: `baseline/baseline.json`; one '
         'record per segment under `baseline/segments/`.')
+    if context.get('offline'):
+        add('This file was rebuilt offline: no request was sent, the downloads of the earlier '
+            'run were reused from `baseline/cache/` after re-checking the three archive files of '
+            'every finished segment against the sha256 recorded when they were fetched, and the '
+            'live segment is the snapshot record written then (its files were not re-read).')
     add('')
     add('This is the control for the campaign. It is archived data, not a new run, and it is '
         'not replaced by any estimate: where the archive does not carry a value the tables '
@@ -364,6 +369,10 @@ def render(baseline: Mapping[str, Any], records: Sequence[Mapping[str, Any]],
         f'{number(registry["reported_entries"])} entries) and checked against '
         f'`{(sources.get("schema") or {}).get("path")}`; written to '
         f'`{context["registry"]}`. No tracker was queried.')
+    add('- Reported entries by language: '
+        + (', '.join(f'{language} {number(count)}' for language, count
+                     in (registry.get('reported_languages') or {}).items()) or MISSING)
+        + '. Entries of other compilers are kept as they are and cannot match a Kotlin key.')
     add(f'- Reported entries with a derivable rough key (a stack trace): '
         f'{number(registry["reported_with_rough_key"])}. The others can only be matched by the '
         'manual duplicate search of G7.')

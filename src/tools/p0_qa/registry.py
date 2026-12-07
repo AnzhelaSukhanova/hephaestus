@@ -44,8 +44,6 @@ def reported_signature(lines: Iterable[str]) -> str | None:
     return crash_signature('\n'.join(lines[start:]))
 
 
-
-
 def schema_deviations(entries: list[Any], schema: Any) -> list[dict[str, Any]]:
     """Entries whose keys differ from the template entry of ``schema.json``."""
     template = schema[0] if isinstance(schema, list) and schema else schema

@@ -144,22 +144,34 @@ def classify(text: str, item: Mapping[str, Any], discovery: Mapping[str, Any],
     """
     kinds = {kind for key in item['finding_kinds'] for kind in key.split('+')}
     failing: Counter[str] = Counter()
+    crashing: Counter[str] = Counter()
     others_accept = 0
+    others_reject = 0
     klib_fail_jvm_ok = 0
     for key, count in item['groups'].items():
         groups = parse_groups(key)
-        bad = set(groups.get('crashed', ())) | set(groups.get('rejected', ()))
+        crashed = set(groups.get('crashed', ()))
+        rejected = set(groups.get('rejected', ()))
+        bad = crashed | rejected
         good = set(groups.get('accepted', ()))
         failing.update({backend: count for backend in bad})
+        crashing.update({backend: count for backend in crashed})
         if bad and len(good) >= 2:
             others_accept += count
+        if crashed and rejected:
+            others_reject += count
         if 'jvm' in good and len(bad & set(KLIB_BACKENDS)) >= 2:
             klib_fail_jvm_ok += count
     backends = ','.join(sorted(failing)) or 'none recorded'
     entries = sum(item['groups'].values())
     resource = any(name in text for name in RESOURCE_ERRORS)
     if 'crash' in kinds:
-        observed = f'compiler exception on {backends} (discovery command)'
+        observed = (f'compiler exception on {",".join(sorted(crashing)) or "none recorded"} '
+                    '(discovery command)')
+        if others_reject:
+            observed += (f'; in {others_reject} of {entries} entries other backends rejected '
+                         'the same source with an ordinary error, so those programs may be '
+                         'invalid')
         actual = 'INTERNAL_ERROR candidate'
         impact = 'L' if resource else 'H'
         impact_note = ('G9: resource exhaustion is capped at LOW unless the stated regression '
@@ -187,7 +199,7 @@ def classify(text: str, item: Mapping[str, Any], discovery: Mapping[str, Any],
                   'or O5')
     else:
         oracle = 'none: no backend pair with compile agreement and compared output'
-    extra = discovery_only_options(discovery, failing)
+    extra = discovery_only_options(discovery, crashing if 'crash' in kinds else failing)
     gates = [
         'G1 open: no 3/3 clean-directory reproduction with a default command'
         + (f' (archived argv carries {", ".join(extra)})' if extra else ''),
@@ -386,6 +398,9 @@ def build_baseline(records: Sequence[Mapping[str, Any]], registry: Mapping[str, 
         'mirrors': list(mirrors),
         'registry': {
             'reported_entries': len(registry.get('reported') or ()),
+            'reported_languages': dict(Counter(
+                str(entry.get('language') or 'not recorded')
+                for entry in registry.get('reported') or ()).most_common()),
             'reported_with_rough_key': sum(len(ids) for ids in reported.values()),
             'sources': registry.get('sources'),
         },

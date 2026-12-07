@@ -108,10 +108,14 @@ class Fetched:
 class ReadOnlyFetcher:
     """GETs files under ``base_url`` into ``cache``, mirroring the URL path."""
 
-    def __init__(self, base_url: str, cache: Path, log: Path | None = None, *,
+    def __init__(self, base_url: str | None, cache: Path, log: Path | None = None, *,
                  opener: Opener = open_get, timeout: float = 60.0, attempts: int = 6,
-                 retry_delay: float = 2.0) -> None:
-        self.base_url = base_url.rstrip('/') + '/'
+                 retry_delay: float = 2.0, offline: bool = False) -> None:
+        if not base_url and not offline:
+            raise FetchError('no results URL: only the cache can be read (offline)')
+        self.base_url = (base_url or '').rstrip('/') + '/'
+        # Offline: no request is ever sent; only complete cached downloads are served.
+        self.offline = offline
         self.cache = cache
         self.log = log
         self.opener = opener
@@ -134,6 +138,8 @@ class ReadOnlyFetcher:
     def listing(self, relative: str) -> list[str]:
         """Entries of a directory index. Listings are never cached."""
         relative = relative.rstrip('/') + '/' if relative.strip('/') else ''
+        if self.offline:
+            raise FetchError(f'offline: the listing of {relative or "/"} was not requested')
         url = self.url(relative)
         started = time.monotonic()
         last_error = ''
@@ -174,10 +180,12 @@ class ReadOnlyFetcher:
         """Download ``relative`` (resuming a partial file) and return its cached copy."""
         if relative.endswith(FORBIDDEN_SUFFIXES):
             raise FetchError(f'{relative}: pickles are opaque and are not downloaded')
-        if not refresh:
+        if not refresh or self.offline:
             done = self.cached(relative)
             if done is not None:
                 return done
+        if self.offline:
+            raise FetchError(f'offline: {relative} is not in the cache and was not requested')
         url = self.url(relative)
         target = self.cache / relative.lstrip('/')
         part = target.with_name(target.name + PART)
