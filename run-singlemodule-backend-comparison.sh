@@ -12,14 +12,14 @@ Compiles the same single-module Kotlin source as JS, Native and Wasm KLIBs and
 as a linked JVM JAR, and compares acceptance and error diagnostics as is. This
 does not execute generated programs.
 Defaults: 1,000,000 iterations, 8 workers, batch size 1, preserved programs
-and timing metrics. Uses config_1.53x_singlemodule.json, which matches
-config_1.53x.json except crossmodule_probability is zero. IR dumping and
+and timing metrics. Uses config_1.53x.json with --single-module, which sets
+crossmodule_probability to zero. IR dumping and
 JaCoCo coverage are off.
 
 Environment overrides:
   ITERATIONS=1000000  WORKERS=8  NAME=<unique timestamp-based name>
   PYTHON=<repo>/.venv/bin/python
-  GENERATOR_CONFIG=<repo>/config_1.53x_singlemodule.json
+  GENERATOR_CONFIG=<repo>/config_1.53x.json
   INHIBIT_SLEEP=0 disables the best-effort macOS caffeinate sleep inhibitor.
 
 Requires Python 3.12+, Hephaestus dependencies and java on PATH.
@@ -41,7 +41,6 @@ Examples:
 
 Additional options are forwarded last, overriding corresponding CLI defaults.
 Keep --language kotlin, -P, --oracle backend-comparison and --batch 1.
-Custom generator configurations must set prob.crossmodule_probability to 0.
 Do not add --rerun, --dump-ir or live JaCoCo flags; comparison rejects them.
 --backend does not change the fixed four-backend comparison preset.
 Programs, comparison evidence and timing metrics are saved under bugs/<name>/.
@@ -63,7 +62,7 @@ COMMAND=(
     "$PYTHON" "$ROOT/hephaestus.py"
     --language kotlin -P --oracle backend-comparison
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
-    --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x_singlemodule.json}"
+    --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x.json}" --single-module
     --keep-successful --time-metrics
     --name "$NAME"
     "$@"

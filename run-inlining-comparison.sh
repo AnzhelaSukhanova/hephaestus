@@ -43,7 +43,7 @@ Examples:
   BACKEND=js ./run-inlining-comparison.sh
   ITERATIONS=3 WORKERS=1 ./run-inlining-comparison.sh --max-depth 2
   ITERATIONS=0 ./run-inlining-comparison.sh --seconds 3600
-  GENERATOR_CONFIG=config_1.53x_singlemodule.json ./run-inlining-comparison.sh
+  ./run-inlining-comparison.sh --single-module
   ./run-inlining-comparison.sh --print-command --backend wasm
 
 Additional options are forwarded last, overriding corresponding CLI defaults.

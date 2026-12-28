@@ -199,6 +199,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Disable reified type parameters"
     )
     parser.add_argument(
+        "--single-module",
+        action="store_true",
+        help="Generate only single-module programs "
+             "(overrides crossmodule_probability from --generator-config)"
+    )
+    parser.add_argument(
         "--error-filter-patterns",
         default='',
         type=str,
@@ -296,6 +302,8 @@ def configure_generator(options: argparse.Namespace) -> None:
         cfg.prob.parameterized_inline_functions = 0
     if options.disable_reified_type_parameters:
         cfg.prob.reified_type_parameters = 0
+    if options.single_module:
+        cfg.prob.crossmodule_probability = 0.0
 
 
 def validate_args(args):

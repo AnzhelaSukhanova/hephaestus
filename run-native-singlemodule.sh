@@ -10,15 +10,15 @@ Usage: ./run-native-singlemodule.sh [--print-command] [Hephaestus options...]
 
 Runs Kotlin/Native single-module generation without JaCoCo coverage.
 Defaults: 1,000,000 iterations, 8 workers, preserved programs and timing
-metrics. Uses config_1.53x_singlemodule.json, which matches config_1.53x.json
-except crossmodule_probability is zero.
+metrics. Uses config_1.53x.json with --single-module, which sets
+crossmodule_probability to zero.
 Batch size stays at 1 to match the cross-module timing workflow.
 IR dumping is off, matching run-native-crossmodule.sh.
 
 Environment overrides:
   ITERATIONS=1000000  WORKERS=8  NAME=<unique timestamp-based name>
   PYTHON=<repo>/.venv/bin/python
-  GENERATOR_CONFIG=<repo>/config_1.53x_singlemodule.json
+  GENERATOR_CONFIG=<repo>/config_1.53x.json
   INHIBIT_SLEEP=0 disables the best-effort macOS caffeinate sleep inhibitor.
 
 The driver uses ~/kotlin/kotlin-native/dist/bin/kotlinc-native directly;
@@ -32,7 +32,6 @@ Examples:
 
 Additional options are forwarded last, overriding corresponding CLI defaults.
 Keep --backend native, --batch 1 and --keep-successful for this workflow.
-Custom generator configurations must set prob.crossmodule_probability to 0.
 No JaCoCo flags, jar downloads, instrumented recompilations or coverage reports.
 Programs, stats.json and time_metrics.json are saved under bugs/<name>/.
 Full CLI help: .venv/bin/python hephaestus.py --help
@@ -52,7 +51,7 @@ COMMAND=(
     "$PYTHON" "$ROOT/hephaestus.py"
     --language kotlin -P --backend native
     --iterations "${ITERATIONS:-1000000}" --workers "${WORKERS:-8}" --batch 1
-    --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x_singlemodule.json}"
+    --generator-config "${GENERATOR_CONFIG:-$ROOT/config_1.53x.json}" --single-module
     --keep-successful --time-metrics
     --name "$NAME"
     "$@"

@@ -36,7 +36,7 @@ Examples:
   ./run-backend-comparison.sh
   ITERATIONS=3 WORKERS=1 ./run-backend-comparison.sh --max-depth 2
   ITERATIONS=0 ./run-backend-comparison.sh --seconds 3600
-  GENERATOR_CONFIG=config_1.53x_singlemodule.json ./run-backend-comparison.sh
+  ./run-backend-comparison.sh --single-module
   ./run-backend-comparison.sh --print-command
 
 Additional options are forwarded last, overriding corresponding CLI defaults.
