@@ -37,12 +37,13 @@
     },
     "override_also_adding_setter": 0.35,
     "parameterized_functions": 0.2,
+    "parameterized_inline_functions": 0.5,
     "property_visibility": {
       "not_specified": 0.35,
       "private": 0.45,
       "public": 0.2
     },
-    "reified_type_parameters": 0.0,
+    "reified_type_parameters": 0.5,
     "sam_coercion": 1.0,
     "top_level_declarations": {
       "class_declaration": 0.45,

@@ -55,6 +55,28 @@ print(json.dumps(cfg.prob.crossmodule_probability))
     assert json.loads(probability) == 0.0
 
 
+def test_single_module_overrides_generator_config(tmp_path):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({'prob': {'crossmodule_probability': 0.5}}))
+    script = """
+import json
+from src.args import configure_generator, parse_args
+from src.generators.config import cfg
+
+configure_generator(parse_args())
+print(json.dumps(cfg.prob.crossmodule_probability))
+"""
+    def probability(*args):
+        return json.loads(subprocess.run(
+            [sys.executable, '-c', script, '--language', 'kotlin',
+             '--generator-config', str(config), *args],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        ).stdout.strip())
+
+    assert probability() == 0.5
+    assert probability('--single-module') == 0.0
+
+
 def test_generator_config_overrides_nested_values():
     config = deepcopy(cfg)
 
